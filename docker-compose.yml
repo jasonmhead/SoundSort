@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  soundsort:
+    build: .
+    container_name: soundsort
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - TF_FORCE_GPU_ALLOW_GROWTH=true
+    env_file:
+      - .env
+    volumes:
+      # Mount the entire current directory so we can access files
+      - .:/app
+      # Keep cache persistent
+      - ./cache:/app/cache
+      - ./audio_cache:/app/audio_cache
+    ports:
+      - "8000:8000"
+    command: sh -c "python group.py && python serve.py"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Cache and output files
+cache/
+audio_cache/
+*.npy
+*.json
+soundsort_data.json
+
+# Virtual environments
+openl3_env/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
+
+# Documentation (not needed in container)
+*.md
+!README.md
+
+# Audio files
+ESC-50-master/
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.aiff
+
+# Logs
+*.log

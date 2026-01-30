@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SoundSort</title>
+    <script src="/static/js/plotly.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            overflow: hidden;
+        }
+
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+
+        #left-panel {
+            width: 250px;
+            background: #1a1a1a;
+            border-right: 1px solid #333;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        #plot-container {
+            flex: 1;
+            position: relative;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        #plot {
+            width: 100%;
+            height: 100%;
+        }
+
+        #side-panel {
+            position: fixed;
+            right: -340px;
+            top: 0;
+            width: 340px;
+            height: 100vh;
+            background: #1a1a1a;
+            border-left: 1px solid #333;
+            padding: 20px;
+            overflow-y: auto;
+            transition: right 0.3s ease;
+            z-index: 1000;
+        }
+
+        #side-panel.open {
+            right: 0;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #333;
+            border: none;
+            color: #e0e0e0;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        .close-btn:hover {
+            background: #555;
+        }
+
+        h2 {
+            color: #4fc3f7;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+
+        h3 {
+            color: #81c784;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .tag {
+            display: inline-block;
+            background: #2a2a2a;
+            padding: 6px 12px;
+            margin: 4px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+
+        .tag:hover {
+            background: #3a3a3a;
+            transform: translateY(-2px);
+        }
+
+        .tag.active {
+            background: #4fc3f7;
+            color: #000;
+        }
+
+        #search-box {
+            width: 100%;
+            padding: 10px;
+            background: #2a2a2a;
+            border: 1px solid #444;
+            border-radius: 4px;
+            color: #e0e0e0;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+
+        .clear-btn {
+            width: 100%;
+            padding: 10px;
+            background: #333;
+            border: none;
+            border-radius: 4px;
+            color: #e0e0e0;
+            cursor: pointer;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .clear-btn:hover {
+            background: #444;
+        }
+
+        .info-row {
+            margin: 10px 0;
+            line-height: 1.6;
+        }
+
+        .info-label {
+            color: #888;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .info-value {
+            color: #e0e0e0;
+            font-size: 14px;
+            margin-top: 4px;
+        }
+
+        #spectrogram {
+            width: 100%;
+            margin: 15px 0;
+            border-radius: 4px;
+        }
+
+        audio {
+            width: 100%;
+            margin: 15px 0;
+        }
+
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-size: 20px;
+            color: #4fc3f7;
+        }
+
+        .group-legend {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #333;
+        }
+        
+        #group-legend {
+            max-height: 400px;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+        
+        #group-legend::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        #group-legend::-webkit-scrollbar-track {
+            background: #1a1a1a;
+        }
+        
+        #group-legend::-webkit-scrollbar-thumb {
+            background: #444;
+            border-radius: 4px;
+        }
+        
+        #group-legend::-webkit-scrollbar-thumb:hover {
+            background: #667;
+        }
+
+        .group-item {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+            font-size: 13px;
+            padding: 6px 8px;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+        
+        .group-item:hover {
+            background: #2a2a2a;
+        }
+        
+        .group-item.active {
+            background: #2a4a5a;
+            border-left: 3px solid #4fc3f7;
+            padding-left: 5px;
+        }
+
+        .group-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+            margin-right: 10px;
+        }
+
+        .stats {
+            margin-top: 20px;
+            padding: 15px;
+            background: #222;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .stats-item {
+            margin: 5px 0;
+        }
+        
+        .tag-dist-bar {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+            font-size: 11px;
+        }
+        
+        .tag-dist-label {
+            width: 120px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: #aaa;
+            cursor: pointer;
+        }
+        
+        .tag-dist-label:hover {
+            color: #4fc3f7;
+        }
+        
+        .tag-dist-bar-bg {
+            flex: 1;
+            height: 16px;
+            background: #1a1a1a;
+            border-radius: 3px;
+            margin: 0 8px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .tag-dist-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4fc3f7, #2196f3);
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+        
+        .tag-dist-count {
+            min-width: 30px;
+            text-align: right;
+            color: #888;
+            font-size: 10px;
+        }
+
+        .filter-section {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #333;
+        }
+
+        .slider-container {
+            margin: 15px 0;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 5px;
+        }
+        
+        .slider-label-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .invert-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10px;
+            color: #667;
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        .invert-checkbox input[type="checkbox"] {
+            cursor: pointer;
+            width: 12px;
+            height: 12px;
+        }
+        
+        .invert-checkbox:hover {
+            color: #4fc3f7;
+        }
+
+        .slider {
+            width: 100%;
+            height: 4px;
+            background: #333;
+            border-radius: 2px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #4fc3f7;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+
+        .slider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            background: #4fc3f7;
+            cursor: pointer;
+            border-radius: 50%;
+            border: none;
+        }
+
+        .active-filters {
+            margin-top: 15px;
+            padding: 10px;
+            background: #222;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .filter-chip {
+            display: inline-block;
+            background: #4fc3f7;
+            color: #000;
+            padding: 4px 10px;
+            margin: 4px;
+            border-radius: 12px;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .filter-chip:hover {
+            background: #81d4fa;
+        }
+
+        .tag.clickable {
+            cursor: pointer;
+        }
+
+        .tag.clickable:hover {
+            background: #4a4a4a;
+        }
+
+        /* Plotly modebar styling */
+        .modebar {
+            top: 10px !important;
+            right: 10px !important;
+        }
+
+        .modebar-btn {
+            color: #888 !important;
+            background: rgba(42, 42, 42, 0.8) !important;
+            border-radius: 4px !important;
+            padding: 4px !important;
+        }
+
+        .modebar-btn:hover {
+            background: rgba(74, 74, 74, 0.9) !important;
+        }
+
+        .modebar-btn.active {
+            background: rgba(79, 195, 247, 0.3) !important;
+            color: #4fc3f7 !important;
+        }
+        /* Compact Side Panel Styles */
+        .compact-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .metric-card {
+            background: #222;
+            padding: 8px;
+            border-radius: 4px;
+        }
+
+        .metric-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+            font-size: 11px;
+        }
+
+        .metric-name {
+            color: #aaa;
+        }
+
+        .metric-val {
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .mini-bar-bg {
+            height: 4px;
+            background: #333;
+            border-radius: 2px;
+            overflow: hidden;
+            width: 100%;
+        }
+
+        .mini-bar-fill {
+            height: 100%;
+            border-radius: 2px;
+        }
+
+        .compact-header {
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #333;
+        }
+
+        .file-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 5px;
+            line-height: 1.3;
+        }
+
+        .file-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 11px;
+            color: #888;
+        }
+
+        .meta-badge {
+            background: #2a2a2a;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+
+        .compact-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-bottom: 15px;
+        }
+
+        .compact-tag {
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 10px;
+            background: #2a2a2a;
+            color: #ccc;
+            cursor: pointer;
+            border: 1px solid #333;
+            transition: all 0.2s;
+        }
+
+        .compact-tag:hover {
+            border-color: #4fc3f7;
+            color: #fff;
+        }
+
+        .compact-tag.spectral { border-color: #2a4a5a; color: #81d4fa; }
+        .compact-tag.filename { border-color: #4a2a3a; color: #ffab91; }
+        .compact-tag.predicted { border-color: #2e7d32; color: #a5d6a7; }
+        .compact-tag.music { border-color: #7b1fa2; color: #e1bee7; }
+
+        .section-title {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #667;
+            margin: 15px 0 8px 0;
+            font-weight: 600;
+        }
+
+        .neighbor-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 8px;
+            font-size: 12px;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        .neighbor-item:hover { background: #2a2a2a; }
+
+        .spec-img {
+            width: 100%;
+            object-fit: cover;
+            border-radius: 4px;
+            opacity: 0.8;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="loading" id="loading">Loading data...</div>
+    
+    <div id="container" style="display: none;">
+        <div id="left-panel">
+            <h2>🎵 SoundSort</h2>
+            <p style="font-size: 12px; color: #888; margin-bottom: 10px;">Audio embeddings + music analysis</p>
+            <p style="font-size: 11px; color: #667; margin-bottom: 20px; line-height: 1.4;">
+                💡 <strong>Drag</strong> to pan • <strong>Scroll</strong> to zoom • <strong>Hover</strong> to preview • <strong>Click</strong> for details
+            </p>
+            
+            <input type="text" id="search-box" placeholder="Search sounds...">
+            <button class="clear-btn" onclick="clearFilter()">Clear All Filters</button>
+
+            <button id="enable-audio-btn" class="clear-btn" onclick="enableAudio()">Enable Audio</button>
+            <div id="enable-audio-note" style="display:none;color:#ffb74d;margin-top:8px;font-size:13px;">Click the button or anywhere on the page to allow audio playback.</div>
+
+            <div class="active-filters" id="active-filters" style="display:none;">
+                <div style="font-weight:bold;margin-bottom:8px;">Active Filters:</div>
+                <div id="filter-chips"></div>
+            </div>
+
+            <div class="stats" id="stats"></div>
+            
+            <div class="stats" id="tag-distribution" style="margin-top:20px;">
+                <h3 style="margin-bottom:12px;">Tag Distribution</h3>
+                <div id="tag-dist-content" style="font-size:12px;line-height:1.6;"></div>
+            </div>
+
+            <div class="filter-section">
+                <h3>Audio Characteristics <span style="font-size:11px;color:#888;font-weight:normal;">(relative to dataset)</span></h3>
+                <p style="font-size:11px;color:#667;margin-bottom:12px;line-height:1.3;">
+                    Filter by percentile rank within this dataset. Drag sliders to show only sounds above that percentile.
+                </p>
+                
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Brightness</span>
+                        <div class="slider-label-right">
+                            <span id="brightness-value">All</span>
+                            <label class="invert-checkbox" title="Invert filter (show lowest instead of highest)">
+                                <input type="checkbox" id="brightness-invert">
+                                <span>invert</span>
+                            </label>
+                        </div>
+                    </div>
+                    <input type="range" min="0" max="100" value="0" class="slider" id="brightness-slider">
+                </div>
+
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Warmth</span>
+                        <div class="slider-label-right">
+                            <span id="warmth-value">All</span>
+                            <label class="invert-checkbox" title="Invert filter (show lowest instead of highest)">
+                                <input type="checkbox" id="warmth-invert">
+                                <span>invert</span>
+                            </label>
+                        </div>
+                    </div>
+                    <input type="range" min="0" max="100" value="0" class="slider" id="warmth-slider">
+                </div>
+
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Noisiness</span>
+                        <div class="slider-label-right">
+                            <span id="noisiness-value">All</span>
+                            <label class="invert-checkbox" title="Invert filter (show lowest instead of highest)">
+                                <input type="checkbox" id="noisiness-invert">
+                                <span>invert</span>
+                            </label>
+                        </div>
+                    </div>
+                    <input type="range" min="0" max="100" value="0" class="slider" id="noisiness-slider">
+                </div>
+
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Percussiveness</span>
+                        <div class="slider-label-right">
+                            <span id="percussiveness-value">All</span>
+                            <label class="invert-checkbox" title="Invert filter (show lowest instead of highest)">
+                                <input type="checkbox" id="percussiveness-invert">
+                                <span>invert</span>
+                            </label>
+                        </div>
+                    </div>
+                    <input type="range" min="0" max="100" value="0" class="slider" id="percussiveness-slider">
+                </div>
+            </div>
+
+            <div class="filter-section">
+                <h3>Harmonics <span style="font-size:11px;color:#888;font-weight:normal;">(pitch & tonal quality)</span></h3>
+                <p style="font-size:11px;color:#667;margin-bottom:12px;line-height:1.3;">
+                    Filter by harmonic characteristics. Higher values = more pitched/tonal sounds.
+                </p>
+                
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Harmonic Ratio</span>
+                        <div class="slider-label-right">
+                            <span id="harmonic-ratio-value">All</span>
+                            <label class="invert-checkbox" title="Invert filter (show lowest instead of highest)">
+                                <input type="checkbox" id="harmonic-ratio-invert">
+                                <span>invert</span>
+                            </label>
+                        </div>
+                    </div>
+                    <input type="range" min="0" max="100" value="0" class="slider" id="harmonic-ratio-slider">
+                </div>
+
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Harmonicity (HNR)</span>
+                        <div class="slider-label-right">
+                            <span id="harmonicity-value">All</span>
+                            <label class="invert-checkbox" title="Invert filter (show lowest instead of highest)">
+                                <input type="checkbox" id="harmonicity-invert">
+                                <span>invert</span>
+                            </label>
+                        </div>
+                    </div>
+                    <input type="range" min="0" max="100" value="0" class="slider" id="harmonicity-slider">
+                </div>
+
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Pitch Confidence</span>
+                        <div class="slider-label-right">
+                            <span id="pitch-confidence-value">All</span>
+                            <label class="invert-checkbox" title="Invert filter (show lowest instead of highest)">
+                                <input type="checkbox" id="pitch-confidence-invert">
+                                <span>invert</span>
+                            </label>
+                        </div>
+                    </div>
+                    <input type="range" min="0" max="100" value="0" class="slider" id="pitch-confidence-slider">
+                </div>
+
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Pitch Stability</span>
+                        <div class="slider-label-right">
+                            <span id="pitch-stability-value">All</span>
+                            <label class="invert-checkbox" title="Invert filter (show lowest instead of highest)">
+                                <input type="checkbox" id="pitch-stability-invert">
+                                <span>invert</span>
+                            </label>
+                        </div>
+                    </div>
+                    <input type="range" min="0" max="100" value="0" class="slider" id="pitch-stability-slider">
+                </div>
+            </div>
+
+            <h3>Tags</h3>
+            <div id="tag-container"></div>
+
+            <div class="group-legend" id="group-legend"></div>
+        </div>
+
+        <div id="plot-container">
+            <div id="plot"></div>
+        </div>
+
+        <div id="side-panel">
+            <button class="close-btn" onclick="closeSidePanel()">✕</button>
+            <div id="side-panel-content"></div>
+        </div>
+    </div>
+
+    <script>
+        let data = null;
+        let currentAudio = null;
+        let selectedTags = new Set();
+        let plotDiv = null;
+        let pointOpacities = [];  // Track current opacity for each point
+
+        // Filter state
+        let filters = {
+            tags: new Set(),
+            groups: new Set(),  // Add group filtering
+            brightness: { min: 0, active: false, invert: false },
+            warmth: { min: 0, active: false, invert: false },
+            noisiness: { min: 0, active: false, invert: false },
+            percussiveness: { min: 0, active: false, invert: false },
+            harmonic_ratio: { min: 0, active: false, invert: false },
+            harmonicity: { min: 0, active: false, invert: false },
+            pitch_confidence: { min: 0, active: false, invert: false },
+            pitch_stability: { min: 0, active: false, invert: false }
+        };
+
+        // Dynamic color generation for any number of clusters
+        // Uses HSL color space to create visually distinct colors
+        function generateDistinctColors(n) {
+            const colors = [];
+            
+            // Use golden ratio for optimal hue distribution
+            const goldenRatioConjugate = 0.618033988749895;
+            
+            // Starting hue offset for better distribution
+            let hue = Math.random();
+            
+            for (let i = 0; i < n; i++) {
+                // Golden ratio spacing ensures maximum color distinction
+                hue += goldenRatioConjugate;
+                hue %= 1;
+                
+                // Vary saturation and lightness slightly for better distinction
+                // Keep saturation high (60-90%) for vibrant colors
+                // Keep lightness moderate (45-65%) for visibility on dark background
+                const saturation = 60 + (i % 3) * 15; // 60%, 75%, 90%
+                const lightness = 50 + (Math.floor(i / 3) % 3) * 7.5; // 50%, 57.5%, 65%
+                
+                // Convert HSL to RGB then to hex
+                const rgb = hslToRgb(hue, saturation / 100, lightness / 100);
+                const hex = rgbToHex(rgb[0], rgb[1], rgb[2]);
+                colors.push(hex);
+            }
+            
+            return colors;
+        }
+        
+        function hslToRgb(h, s, l) {
+            let r, g, b;
+            
+            if (s === 0) {
+                r = g = b = l;
+            } else {
+                const hue2rgb = (p, q, t) => {
+                    if (t < 0) t += 1;
+                    if (t > 1) t -= 1;
+                    if (t < 1/6) return p + (q - p) * 6 * t;
+                    if (t < 1/2) return q;
+                    if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+                    return p;
+                };
+                
+                const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+                const p = 2 * l - q;
+                r = hue2rgb(p, q, h + 1/3);
+                g = hue2rgb(p, q, h);
+                b = hue2rgb(p, q, h - 1/3);
+            }
+            
+            return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+        }
+        
+        function rgbToHex(r, g, b) {
+            return '#' + [r, g, b].map(x => {
+                const hex = x.toString(16);
+                return hex.length === 1 ? '0' + hex : hex;
+            }).join('');
+        }
+        
+        // Generate colors dynamically based on number of clusters
+        let colors = [];
+
+        // Audio enablement: browsers require a user gesture to allow playback.
+        let audioEnabled = false;
+        let audioContext = null;
+
+        function enableAudio() {
+            if (audioEnabled) return;
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                audioContext.resume().then(() => {
+                    try {
+                        const osc = audioContext.createOscillator();
+                        const gain = audioContext.createGain();
+                        gain.gain.value = 0;
+                        osc.connect(gain); gain.connect(audioContext.destination);
+                        osc.start(0); osc.stop(0);
+                    } catch (e) {
+                        // ignore
+                    }
+                }).catch(() => {});
+            } catch (e) {
+                console.log('AudioContext not available:', e);
+            }
+
+            audioEnabled = true;
+            const btn = document.getElementById('enable-audio-btn');
+            const note = document.getElementById('enable-audio-note');
+            if (btn) btn.style.display = 'none';
+            if (note) note.style.display = 'none';
+        }
+
+        // Enable audio on the first user click anywhere (capture phase) to guarantee permission
+        const _firstClickHandler = (e) => {
+            enableAudio();
+            document.removeEventListener('click', _firstClickHandler, true);
+        };
+        document.addEventListener('click', _firstClickHandler, true);
+
+        async function loadData() {
+            try {
+                const response = await fetch('/api/data');
+                data = await response.json();
+                
+                // Debug logging
+                console.log('=== DATA LOADED ===');
+                console.log('Points:', data.points?.length);
+                console.log('Clusters:', data.n_clusters);
+                console.log('Group names:', data.group_names?.length);
+                console.log('All tags:', data.all_tags?.length);
+                console.log('Sample point:', data.points?.[0]);
+                console.log('===================');
+                
+                // Validate data
+                if (!data.points || data.points.length === 0) {
+                    throw new Error('No points in data');
+                }
+                if (!data.n_clusters) {
+                    throw new Error('No n_clusters in data');
+                }
+                if (!data.group_names) {
+                    throw new Error('No group_names in data');
+                }
+                
+                // Generate colors dynamically based on actual cluster count
+                colors = generateDistinctColors(data.n_clusters);
+                console.log(`Generated ${colors.length} distinct colors for ${data.n_clusters} clusters`);
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('container').style.display = 'flex';
+                console.log('Container display set to flex');
+                console.log('Container element:', document.getElementById('container'));
+                initUI();
+                createPlot();
+
+            } catch (error) {
+                document.getElementById('loading').textContent = 'Error loading data: ' + error.message;
+            }
+        }
+
+        function initUI() {
+            console.log('=== initUI() called ===');
+            
+            // Stats
+            const statsDiv = document.getElementById('stats');
+            console.log('statsDiv:', statsDiv);
+            
+            let statsHTML = `
+                <div class="stats-item"><strong>Total Sounds:</strong> ${data.points.length}</div>
+                <div class="stats-item"><strong>Groups:</strong> ${data.n_clusters}</div>
+                <div class="stats-item"><strong>Tags:</strong> ${data.all_tags.length}</div>
+            `;
+            
+            // Add dataset statistics info if available
+            if (data.stats) {
+                statsHTML += `<div style="margin-top:12px;padding-top:12px;border-top:1px solid #333;font-size:11px;color:#888;">
+                    <div style="margin-bottom:6px;"><strong style="color:#aaa;">Dataset Ranges (Relative Model):</strong></div>
+                    <div style="margin-left:8px;">
+                        <div>Brightness: ${(data.stats.brightness.min).toFixed(2)} - ${(data.stats.brightness.max).toFixed(2)}</div>
+                        <div>Warmth: ${(data.stats.warmth.min).toFixed(2)} - ${(data.stats.warmth.max).toFixed(2)}</div>
+                        <div>Noisiness: ${(data.stats.noisiness.min).toFixed(2)} - ${(data.stats.noisiness.max).toFixed(2)}</div>
+                        <div>Percussiveness: ${(data.stats.percussiveness.min).toFixed(2)} - ${(data.stats.percussiveness.max).toFixed(2)}</div>
+                    </div>
+                </div>`;
+            }
+            
+            statsDiv.innerHTML = statsHTML;
+
+            // Tags
+            const tagContainer = document.getElementById('tag-container');
+            console.log('tagContainer:', tagContainer, 'tags count:', data.all_tags.length);
+            
+            data.all_tags.forEach(tag => {
+                const tagEl = document.createElement('div');
+                tagEl.className = 'tag';
+                tagEl.textContent = tag;
+                tagEl.onclick = () => toggleTag(tag, tagEl);
+                tagContainer.appendChild(tagEl);
+            });
+
+            // Group legend
+            const legendDiv = document.getElementById('group-legend');
+            console.log('legendDiv:', legendDiv, 'clusters:', data.n_clusters);
+            
+            legendDiv.innerHTML = '<h3>Groups <span style="font-size:11px;color:#888;">(click to filter)</span></h3>';
+            for (let i = 0; i < data.n_clusters; i++) {
+                const groupItem = document.createElement('div');
+                groupItem.className = 'group-item';
+                groupItem.style.cursor = 'pointer';
+                groupItem.setAttribute('data-group-id', i);
+                groupItem.innerHTML = `
+                    <div class="group-color" style="background-color: ${colors[i]}"></div>
+                    <span>G${i + 1}: ${data.group_names[i]}</span>
+                `;
+                groupItem.onclick = () => toggleGroupFilter(i, groupItem);
+                legendDiv.appendChild(groupItem);
+                console.log(`Created group ${i}: ${data.group_names[i]}, color: ${colors[i]}`);
+            }
+            
+            console.log('=== initUI() Groups created ===');
+
+            try {
+                // Search
+                document.getElementById('search-box').addEventListener('input', (e) => {
+                    filters.tags.clear();
+                    document.querySelectorAll('#tag-container .tag').forEach(el => el.classList.remove('active'));
+                    filterBySearch(e.target.value);
+                });
+                console.log('✓ Search handler registered');
+            } catch (error) {
+                console.error('✗ Error setting up search:', error);
+            }
+
+            try {
+                // Audio characteristic sliders (relative/percentile-based)
+                // Helper function to get percentile label
+                const getPercentileLabel = (value) => {
+                    if (value === 0) return 'All';
+                    if (value <= 10) return `≥ ${value}th %ile (lowest)`;
+                    if (value <= 25) return `≥ ${value}th %ile (low)`;
+                    if (value <= 50) return `≥ ${value}th %ile (below avg)`;
+                    if (value <= 75) return `≥ ${value}th %ile (above avg)`;
+                    if (value <= 90) return `≥ ${value}th %ile (high)`;
+                    return `≥ ${value}th %ile (highest)`;
+                };
+                
+                setupSlider('brightness', getPercentileLabel, 1);
+                setupSlider('warmth', getPercentileLabel, 1);
+                setupSlider('noisiness', getPercentileLabel, 1);
+                setupSlider('percussiveness', getPercentileLabel, 1);
+                setupSlider('harmonic_ratio', getPercentileLabel, 1);
+                setupSlider('harmonicity', getPercentileLabel, 1);
+                setupSlider('pitch_confidence', getPercentileLabel, 1);
+                setupSlider('pitch_stability', getPercentileLabel, 1);
+                console.log('✓ Sliders set up');
+            } catch (error) {
+                console.error('✗ Error setting up sliders:', error);
+            }
+            
+            // Tag distribution visualization
+            try {
+                console.log('About to call generateTagDistribution...');
+                generateTagDistribution();
+                console.log('generateTagDistribution completed');
+            } catch (error) {
+                console.error('Error in generateTagDistribution:', error);
+            }
+            
+            console.log('=== initUI() complete ===');
+        }
+        
+        function generateTagDistribution() {
+            // Count tag occurrences
+            const tagCounts = {};
+            data.points.forEach(point => {
+                if (point.tags) {
+                    point.tags.forEach(tag => {
+                        tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+                    });
+                }
+            });
+            
+            // Sort by count (descending) and take top 20
+            const sortedTags = Object.entries(tagCounts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 20);
+            
+            const maxCount = sortedTags[0] ? sortedTags[0][1] : 1;
+            const totalSounds = data.points.length;
+            
+            // Generate HTML
+            const container = document.getElementById('tag-dist-content');
+            container.innerHTML = sortedTags.map(([tag, count]) => {
+                const percentage = (count / totalSounds * 100).toFixed(1);
+                const barWidth = (count / maxCount * 100);
+                return `
+                    <div class="tag-dist-bar">
+                        <div class="tag-dist-label" onclick="addTagFilter('${tag}')" title="${tag}">${tag}</div>
+                        <div class="tag-dist-bar-bg">
+                            <div class="tag-dist-bar-fill" style="width: ${barWidth}%"></div>
+                        </div>
+                        <div class="tag-dist-count">${count}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function setupSlider(filterName, formatFn, scale, sliderName = null) {
+            // If sliderName not provided, use filterName (convert underscores to hyphens for HTML IDs)
+            const sliderId = sliderName || filterName.replace(/_/g, '-');
+            const slider = document.getElementById(`${sliderId}-slider`);
+            const valueDisplay = document.getElementById(`${sliderId}-value`);
+            const invertCheckbox = document.getElementById(`${sliderId}-invert`);
+
+            if (!slider) {
+                console.error(`Slider not found: ${sliderId}-slider (filter: ${filterName})`);
+                return;
+            }
+
+            slider.addEventListener('input', (e) => {
+                const value = parseInt(e.target.value);
+                valueDisplay.textContent = formatFn(value);
+                
+                if (value > 0) {
+                    filters[filterName].min = value / 100.0 * scale;
+                    filters[filterName].active = true;
+                } else {
+                    filters[filterName].active = false;
+                }
+                
+                console.log(`Slider ${filterName}: value=${value}, min=${filters[filterName].min}, active=${filters[filterName].active}`);
+                
+                applyFilters();
+                updateActiveFilters();
+            });
+
+            // Add invert checkbox handler if checkbox exists
+            if (invertCheckbox) {
+                invertCheckbox.addEventListener('change', (e) => {
+                    filters[filterName].invert = e.target.checked;
+                    console.log(`Invert ${filterName}: ${filters[filterName].invert}`);
+                    applyFilters();
+                    updateActiveFilters();
+                });
+            }
+        }
+
+        function addTagFilter(tag) {
+            filters.tags.add(tag);
+            
+            // Update tag visuals in sidebar
+            document.querySelectorAll('#tag-container .tag').forEach(el => {
+                if (el.textContent === tag) {
+                    el.classList.add('active');
+                }
+            });
+            
+            applyFilters();
+            updateActiveFilters();
+        }
+
+        function removeTagFilter(tag) {
+            filters.tags.delete(tag);
+            
+            // Update tag visuals in sidebar
+            document.querySelectorAll('#tag-container .tag').forEach(el => {
+                if (el.textContent === tag) {
+                    el.classList.remove('active');
+                }
+            });
+            
+            applyFilters();
+            updateActiveFilters();
+        }
+        
+        function toggleGroupFilter(groupId, element) {
+            if (filters.groups.has(groupId)) {
+                filters.groups.delete(groupId);
+                element.classList.remove('active');
+            } else {
+                filters.groups.add(groupId);
+                element.classList.add('active');
+            }
+            
+            applyFilters();
+            updateActiveFilters();
+        }
+
+        function updateActiveFilters() {
+            const container = document.getElementById('active-filters');
+            const chipsContainer = document.getElementById('filter-chips');
+            
+            const activeFilters = [];
+            
+            // Tag filters
+            filters.tags.forEach(tag => {
+                activeFilters.push({ type: 'tag', value: tag, label: `Tag: ${tag}` });
+            });
+            
+            // Group filters
+            filters.groups.forEach(groupId => {
+                activeFilters.push({ type: 'group', value: groupId, label: `Group: G${groupId + 1}` });
+            });
+            
+            // Characteristic filters
+            if (filters.brightness.active) {
+                const sign = filters.brightness.invert ? '≤' : '≥';
+                const percentile = filters.brightness.invert ? (100 - filters.brightness.min * 100).toFixed(0) : (filters.brightness.min * 100).toFixed(0);
+                activeFilters.push({ type: 'brightness', label: `Brightness ${sign} ${percentile}%` });
+            }
+            if (filters.warmth.active) {
+                const sign = filters.warmth.invert ? '≤' : '≥';
+                const percentile = filters.warmth.invert ? (100 - filters.warmth.min * 100).toFixed(0) : (filters.warmth.min * 100).toFixed(0);
+                activeFilters.push({ type: 'warmth', label: `Warmth ${sign} ${percentile}%` });
+            }
+            if (filters.noisiness.active) {
+                const sign = filters.noisiness.invert ? '≤' : '≥';
+                const percentile = filters.noisiness.invert ? (100 - filters.noisiness.min * 100).toFixed(0) : (filters.noisiness.min * 100).toFixed(0);
+                activeFilters.push({ type: 'noisiness', label: `Noisiness ${sign} ${percentile}%` });
+            }
+            if (filters.percussiveness.active) {
+                const sign = filters.percussiveness.invert ? '≤' : '≥';
+                const percentile = filters.percussiveness.invert ? (100 - filters.percussiveness.min * 100).toFixed(0) : (filters.percussiveness.min * 100).toFixed(0);
+                activeFilters.push({ type: 'percussiveness', label: `Percussiveness ${sign} ${percentile}%` });
+            }
+            
+            // Harmonics filters
+            if (filters.harmonic_ratio.active) {
+                const sign = filters.harmonic_ratio.invert ? '≤' : '≥';
+                const percentile = filters.harmonic_ratio.invert ? (100 - filters.harmonic_ratio.min * 100).toFixed(0) : (filters.harmonic_ratio.min * 100).toFixed(0);
+                activeFilters.push({ type: 'harmonic_ratio', label: `Harmonic Ratio ${sign} ${percentile}%` });
+            }
+            if (filters.harmonicity.active) {
+                const sign = filters.harmonicity.invert ? '≤' : '≥';
+                const percentile = filters.harmonicity.invert ? (100 - filters.harmonicity.min * 100).toFixed(0) : (filters.harmonicity.min * 100).toFixed(0);
+                activeFilters.push({ type: 'harmonicity', label: `Harmonicity ${sign} ${percentile}%` });
+            }
+            if (filters.pitch_confidence.active) {
+                const sign = filters.pitch_confidence.invert ? '≤' : '≥';
+                const percentile = filters.pitch_confidence.invert ? (100 - filters.pitch_confidence.min * 100).toFixed(0) : (filters.pitch_confidence.min * 100).toFixed(0);
+                activeFilters.push({ type: 'pitch_confidence', label: `Pitch Confidence ${sign} ${percentile}%` });
+            }
+            if (filters.pitch_stability.active) {
+                const sign = filters.pitch_stability.invert ? '≤' : '≥';
+                const percentile = filters.pitch_stability.invert ? (100 - filters.pitch_stability.min * 100).toFixed(0) : (filters.pitch_stability.min * 100).toFixed(0);
+                activeFilters.push({ type: 'pitch_stability', label: `Pitch Stability ${sign} ${percentile}%` });
+            }
+            
+            if (activeFilters.length > 0) {
+                container.style.display = 'block';
+                chipsContainer.innerHTML = activeFilters.map(f => 
+                    `<span class="filter-chip" onclick="removeFilter('${f.type}', '${f.value || ''}')">${f.label} ✕</span>`
+                ).join('');
+            } else {
+                container.style.display = 'none';
+            }
+        }
+
+        function removeFilter(type, value) {
+            if (type === 'tag') {
+                removeTagFilter(value);
+            } else if (type === 'group') {
+                const groupId = parseInt(value);
+                filters.groups.delete(groupId);
+                // Update group item visual
+                document.querySelectorAll('.group-item').forEach(el => {
+                    if (parseInt(el.getAttribute('data-group-id')) === groupId) {
+                        el.classList.remove('active');
+                    }
+                });
+                applyFilters();
+                updateActiveFilters();
+            } else {
+                // Reset characteristic filter
+                filters[type].active = false;
+                filters[type].min = 0;
+                filters[type].invert = false;
+                const sliderId = type.replace(/_/g, '-');
+                const slider = document.getElementById(`${sliderId}-slider`);
+                const valueDisplay = document.getElementById(`${sliderId}-value`);
+                const invertCheckbox = document.getElementById(`${sliderId}-invert`);
+                if (slider) slider.value = 0;
+                if (valueDisplay) valueDisplay.textContent = 'All';
+                if (invertCheckbox) invertCheckbox.checked = false;
+                applyFilters();
+                updateActiveFilters();
+            }
+        }
+
+        function applyFilters() {
+            console.log('applyFilters() called, filters:', {
+                harmonic_ratio: filters.harmonic_ratio,
+                harmonicity: filters.harmonicity,
+                tags: filters.tags.size,
+                groups: filters.groups.size
+            });
+            
+            const opacity = data.points.map(p => {
+                // Group filter
+                if (filters.groups.size > 0) {
+                    if (!filters.groups.has(p.cluster)) {
+                        return 0.1;
+                    }
+                }
+                
+                // Tag filter
+                if (filters.tags.size > 0) {
+                    const hasTag = p.tags && p.tags.some(t => filters.tags.has(t));
+                    if (!hasTag) return 0.1;
+                }
+                
+                // Audio characteristic filters
+                if (p.spectral_features) {
+                    // Helper function to check filter with invert support
+                    const checkFilter = (filterConfig, value) => {
+                        if (!filterConfig.active) return true;
+                        const val = value || 0;
+                        if (filterConfig.invert) {
+                            // Inverted: show values BELOW threshold (1 - min)
+                            return val <= (1 - filterConfig.min);
+                        } else {
+                            // Normal: show values ABOVE threshold
+                            return val >= filterConfig.min;
+                        }
+                    };
+                    
+                    if (!checkFilter(filters.brightness, p.spectral_features.brightness)) {
+                        return 0.1;
+                    }
+                    if (!checkFilter(filters.warmth, p.spectral_features.warmth)) {
+                        return 0.1;
+                    }
+                    if (!checkFilter(filters.noisiness, p.spectral_features.noisiness)) {
+                        return 0.1;
+                    }
+                    if (!checkFilter(filters.percussiveness, p.spectral_features.percussiveness)) {
+                        return 0.1;
+                    }
+                    
+                    // Harmonics filters with invert support
+                    if (!checkFilter(filters.harmonic_ratio, p.spectral_features.harmonic_ratio)) {
+                        return 0.1;
+                    }
+                    if (!checkFilter(filters.harmonicity, p.spectral_features.harmonicity)) {
+                        return 0.1;
+                    }
+                    if (!checkFilter(filters.pitch_confidence, p.spectral_features.pitch_confidence)) {
+                        return 0.1;
+                    }
+                    if (!checkFilter(filters.pitch_stability, p.spectral_features.pitch_stability)) {
+                        return 0.1;
+                    }
+                }
+                
+                return 1.0;
+            });
+
+            // Store opacity state globally for audio preview logic
+            pointOpacities = opacity;
+            
+            const visibleCount = opacity.filter(o => o >= 1.0).length;
+            console.log(`Filtered: ${visibleCount} / ${opacity.length} points visible`);
+
+            Plotly.restyle(plotDiv, { 'marker.opacity': [opacity] });
+        }
+
+        function createPlot() {
+            console.log('=== createPlot() called ===');
+            console.log('data.points length:', data.points.length);
+            console.log('colors array length:', colors.length);
+            
+            const xs = data.points.map(p => p.x);
+            const ys = data.points.map(p => p.y);
+            const clusterColors = data.points.map(p => colors[p.cluster % colors.length]);
+            
+            console.log('xs sample (first 5):', xs.slice(0, 5));
+            console.log('ys sample (first 5):', ys.slice(0, 5));
+            console.log('clusterColors sample (first 5):', clusterColors.slice(0, 5));
+            
+            const trace = {
+                x: xs,
+                y: ys,
+                mode: 'markers',
+                type: 'scatter',
+                marker: {
+                    size: 10,
+                    color: clusterColors,
+                    line: {
+                        color: '#fff',
+                        width: 0.5
+                    }
+                },
+                text: data.points.map(p => `${p.id} • ${p.group_name}: ${p.name}`),
+                hovertemplate: '<b>%{text}</b><extra></extra>',
+                customdata: data.points.map((p, i) => i)
+            };
+
+            const layout = {
+                plot_bgcolor: '#0a0a0a',
+                paper_bgcolor: '#0a0a0a',
+                xaxis: {
+                    showgrid: false,
+                    zeroline: false,
+                    showticklabels: false,
+                    color: '#667',
+                    scaleanchor: 'y',  // Lock aspect ratio to center groupings
+                    scaleratio: 1,     // 1:1 aspect ratio
+                    autorange: true
+                },
+                yaxis: {
+                    showgrid: false,
+                    zeroline: false,
+                    showticklabels: false,
+                    color: '#667',
+                    autorange: true
+                },
+                margin: { l: 20, r: 20, t: 20, b: 20 },
+                hovermode: 'closest',
+                // enable pan/drag mode by default
+                dragmode: 'pan'
+            };
+            
+            console.log('Layout config:', layout);
+
+            const config = {
+                responsive: true,
+                displayModeBar: true,  // Show mode bar for pan/zoom controls
+                modeBarButtonsToRemove: ['select2d', 'lasso2d', 'toggleSpikelines'],  // Remove unused tools
+                modeBarButtonsToAdd: [],
+                displaylogo: false,  // Remove Plotly logo
+                // allow mouse wheel to zoom
+                scrollZoom: true
+            };
+
+            plotDiv = document.getElementById('plot');
+            console.log('plotDiv element:', plotDiv);
+            console.log('plotDiv dimensions:', plotDiv ? `${plotDiv.offsetWidth}x${plotDiv.offsetHeight}` : 'null');
+            console.log('About to call Plotly.newPlot...');
+            
+            Plotly.newPlot(plotDiv, [trace], layout, config).then(() => {
+                console.log('✓ Plotly.newPlot completed successfully');
+            }).catch((error) => {
+                console.error('✗ Plotly.newPlot failed:', error);
+            });
+
+            // Hover event - play audio
+            plotDiv.on('plotly_hover', (eventData) => {
+                const pointIndex = eventData.points[0].customdata;
+                playAudioForPoint(pointIndex);
+            });
+
+            // Unhover event - stop audio
+            plotDiv.on('plotly_unhover', () => {
+                stopAudio();
+            });
+
+            // Click event - show side panel
+            plotDiv.on('plotly_click', (eventData) => {
+                const pointIndex = eventData.points[0].customdata;
+                showSidePanel(pointIndex);
+            });
+        }
+
+        function playAudioForPoint(index) {
+            console.log('playAudioForPoint called, index:', index, 'audioEnabled:', audioEnabled);
+            stopAudio();
+            if (!audioEnabled) {
+                const note = document.getElementById('enable-audio-note');
+                if (note) {
+                    note.style.display = 'block';
+                    setTimeout(() => note.style.display = 'none', 2500);
+                }
+                console.log('Audio disabled, showing enable note');
+                return;
+            }
+            
+            // Don't play audio for filtered-out points
+            if (pointOpacities.length > 0 && pointOpacities[index] < 1.0) {
+                console.log('Point is filtered out, not playing audio');
+                return;
+            }
+            
+            const point = data.points[index];
+            const audioPath = `audio_cache/${point.audio}`;
+            console.log('Attempting to play audio:', audioPath);
+            
+            currentAudio = new Audio(audioPath);
+            currentAudio.volume = 0.7;
+            currentAudio.play().catch(e => console.error('Audio play failed:', e));
+        }
+
+        function stopAudio() {
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio = null;
+            }
+        }
+
+        function playAudioByIndex(index) {
+            stopAudio();
+            const point = data.points[index];
+            currentAudio = new Audio(`audio_cache/${point.audio}`);
+            currentAudio.volume = 0.7;
+            currentAudio.play().catch(e => console.log('Audio play failed:', e));
+        }
+
+        function showSidePanel(index) {
+            const point = data.points[index];
+            const panel = document.getElementById('side-panel');
+            const content = document.getElementById('side-panel-content');
+
+            // Helper for compact tags
+            // Supports separate display text and filter value
+            const createTag = (text, type = '', filterVal = null) => {
+                const val = (filterVal || text).replace(/'/g, "\\'"); // escape quotes
+                return `<span class="compact-tag ${type}" onclick="addTagFilter('${val}'); event.stopPropagation();" title="Filter by ${val}">${text}</span>`;
+            };
+
+            // Collect all tags
+            let allTagsHtml = '';
+            
+            // Priority ordering: Music Type, Predicted, Music Inst, Spectral, Filename, others
+            if (point.music_tags && point.music_tags.voice_instrumental) {
+                 const score = point.music_tags.voice_score ? ` ${Math.round(point.music_tags.voice_score*100)}%` : '';
+                 allTagsHtml += createTag(`${point.music_tags.voice_instrumental}${score}`, 'music', point.music_tags.voice_instrumental);
+            }
+
+            if (point.predicted_tags) point.predicted_tags.forEach(t => allTagsHtml += createTag(t, 'predicted'));
+            
+            if (point.music_tags && point.music_tags.instruments) {
+                point.music_tags.instruments.forEach(i => allTagsHtml += createTag(`${i.label} ${Math.round(i.score*100)}%`, 'music', i.label));
+            }
+            if (point.spectral_tags) point.spectral_tags.forEach(t => allTagsHtml += createTag(t, 'spectral'));
+            if (point.filename_tags) point.filename_tags.forEach(t => allTagsHtml += createTag(t, 'filename'));
+            if (point.tags) point.tags.forEach(t => allTagsHtml += createTag(t));
+
+            // Helper for metric card
+            const createMetric = (label, value, color) => {
+                if (value === undefined) return '';
+                const pct = (value * 100).toFixed(0);
+                return `
+                <div class="metric-card">
+                    <div class="metric-header">
+                        <span class="metric-name">${label}</span>
+                        <span class="metric-val">${pct}%</span>
+                    </div>
+                    <div class="mini-bar-bg">
+                        <div class="mini-bar-fill" style="width:${pct}%; background:${color}"></div>
+                    </div>
+                </div>`;
+            };
+
+            const sf = point.spectral_features || {};
+
+            content.innerHTML = `
+                <div class="compact-header">
+                    <div class="file-title" title="${point.name}">${point.name}</div>
+                    <div class="file-meta">
+                        <span class="meta-badge" style="background:${colors[point.cluster]}22; color:${colors[point.cluster]}">
+                            Group ${point.cluster + 1}: ${point.group_name}
+                        </span>
+                        <span class="meta-badge">ID: ${point.id}</span>
+                    </div>
+                    <div style="font-size:9px; color:#444; margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${point.path}">${point.path}</div>
+                </div>
+
+                ${allTagsHtml ? `
+                    <div class="compact-tags">
+                        ${allTagsHtml}
+                    </div>
+                ` : ''}
+
+                <div class="section-title">Audio Profile</div>
+                <div class="compact-grid">
+                    ${createMetric('Brightness', sf.brightness, '#4fc3f7')}
+                    ${createMetric('Warmth', sf.warmth, '#ff7f0e')}
+                    ${createMetric('Noisiness', sf.noisiness, '#98df8a')}
+                    ${createMetric('Percussive', sf.percussiveness, '#9467bd')}
+                    ${createMetric('Harmonicity', sf.harmonicity, '#81c784')}
+                    ${createMetric('Harm. Ratio', sf.harmonic_ratio, '#4db6ac')}
+                    ${createMetric('Pitch Stab.', sf.pitch_stability, '#ffbb78')}
+                    ${createMetric('Pitch Conf.', sf.pitch_confidence, '#ff9896')}
+                    ${createMetric('Inharm.', sf.inharmonicity, '#c49c94')}
+                </div>
+
+                ${sf.pitch_hz ? `
+                    <div class="metric-card" style="margin-bottom: 10px;">
+                         <div class="metric-header">
+                            <span class="metric-name">Detected Pitch</span>
+                            <span class="metric-val" style="color:#4fc3f7">${sf.pitch_note || ''} <span style="font-weight:normal;color:#667">(${sf.pitch_hz.toFixed(1)} Hz)</span></span>
+                        </div>
+                    </div>
+                ` : ''}
+
+                <div class="section-title">Preview</div>
+                <img id="spectrogram" class="spec-img" src="data:image/png;base64,${point.spec}" alt="Spectrogram">
+                <audio controls src="audio_cache/${point.audio}" style="width:100%; height: 30px; margin-bottom:15px;"></audio>
+
+                <div class="section-title">Nearest Neighbors</div>
+                <div>
+                    ${(point.neighbors || []).slice(0, 5).map(n => `
+                        <div class="neighbor-item" onclick="playAudioByIndex(${n.idx}); event.stopPropagation();">
+                            <span style="color:#ccc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width: 220px;">${n.name}</span>
+                            <span style="color:#667;">${(n.score).toFixed(2)}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+
+            panel.classList.add('open');
+        }
+
+        function closeSidePanel() {
+            document.getElementById('side-panel').classList.remove('open');
+        }
+
+        function toggleTag(tag, element) {
+            if (filters.tags.has(tag)) {
+                removeTagFilter(tag);
+            } else {
+                addTagFilter(tag);
+            }
+        }
+
+        function filterBySearch(searchTerm) {
+            if (!searchTerm) {
+                applyFilters();
+                return;
+            }
+
+            const term = searchTerm.toLowerCase();
+            const opacity = data.points.map(p => {
+                const nameMatch = p.name.toLowerCase().includes(term);
+                const tagMatch = p.tags && p.tags.some(t => t.toLowerCase().includes(term));
+                const groupMatch = p.group_name.toLowerCase().includes(term);
+                return (nameMatch || tagMatch || groupMatch) ? 1.0 : 0.1;
+            });
+
+            Plotly.restyle(plotDiv, { 'marker.opacity': [opacity] });
+        }
+
+        function clearFilter() {
+            // Clear all filters
+            filters.tags.clear();
+            filters.groups.clear();
+            filters.brightness.active = false;
+            filters.brightness.invert = false;
+            filters.warmth.active = false;
+            filters.warmth.invert = false;
+            filters.noisiness.active = false;
+            filters.noisiness.invert = false;
+            filters.percussiveness.active = false;
+            filters.percussiveness.invert = false;
+            filters.harmonic_ratio.active = false;
+            filters.harmonic_ratio.invert = false;
+            filters.harmonicity.active = false;
+            filters.harmonicity.invert = false;
+            filters.pitch_confidence.active = false;
+            filters.pitch_confidence.invert = false;
+            filters.pitch_stability.active = false;
+            filters.pitch_stability.invert = false;
+            
+            // Reset UI
+            document.querySelectorAll('#tag-container .tag').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.group-item').forEach(el => el.classList.remove('active'));
+            document.getElementById('search-box').value = '';
+            
+            // Reset sliders
+            document.getElementById('brightness-slider').value = 0;
+            document.getElementById('warmth-slider').value = 0;
+            document.getElementById('noisiness-slider').value = 0;
+            document.getElementById('percussiveness-slider').value = 0;
+            document.getElementById('harmonic-ratio-slider').value = 0;
+            document.getElementById('harmonicity-slider').value = 0;
+            document.getElementById('pitch-confidence-slider').value = 0;
+            document.getElementById('pitch-stability-slider').value = 0;
+            
+            // Reset value displays
+            document.getElementById('brightness-value').textContent = 'All';
+            document.getElementById('warmth-value').textContent = 'All';
+            document.getElementById('noisiness-value').textContent = 'All';
+            document.getElementById('percussiveness-value').textContent = 'All';
+            document.getElementById('harmonic-ratio-value').textContent = 'All';
+            document.getElementById('harmonicity-value').textContent = 'All';
+            document.getElementById('pitch-confidence-value').textContent = 'All';
+            document.getElementById('pitch-stability-value').textContent = 'All';
+            
+            // Reset invert checkboxes
+            document.getElementById('brightness-invert').checked = false;
+            document.getElementById('warmth-invert').checked = false;
+            document.getElementById('noisiness-invert').checked = false;
+            document.getElementById('percussiveness-invert').checked = false;
+            document.getElementById('harmonic-ratio-invert').checked = false;
+            document.getElementById('harmonicity-invert').checked = false;
+            document.getElementById('pitch-confidence-invert').checked = false;
+            document.getElementById('pitch-stability-invert').checked = false;
+            
+            // Update display
+            updateActiveFilters();
+            Plotly.restyle(plotDiv, { 'marker.opacity': [1.0] });
+        }
+
+        // Close side panel when clicking outside of it, but ignore clicks inside the plot
+        document.addEventListener('click', (e) => {
+            const panel = document.getElementById('side-panel');
+            if (!panel.classList.contains('open')) return;
+
+            // If the click target is inside the side panel, do nothing
+            if (e.target.closest('#side-panel')) return;
+
+            // If the click target is inside the plot area (user clicked a point to open), do nothing
+            if (e.target.closest('#plot') || e.target.closest('.plotly')) return;
+
+            closeSidePanel();
+        });
+
+        // Load data on page load
+        loadData();
+    </script>
+</body>
+</html>
