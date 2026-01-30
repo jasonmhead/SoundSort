@@ -13,7 +13,7 @@ SoundSort analyzes audio collections using deep learning embeddings (OpenL3), pr
 
 ## UI Layout
 
-The interface features a tall, thin sidebar on the left side that sits beside the main content area:
+The left sidebar (scrolled down) provides group filtering controls, including percentile sliders for audio characteristics (brightness, warmth, noisiness, percussiveness) and harmonic analysis.
 
 ![Left Sidebar Navigation](left_sidebar.jpg)
 
